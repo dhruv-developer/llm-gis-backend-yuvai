@@ -377,8 +377,7 @@ def get_candidate_sites(
     task_dir = os.path.join(DATA_DIR, "output", task_id)
     geojson_path = os.path.join(task_dir, "candidate_sites.geojson")
     if not os.path.isfile(geojson_path):
-        raise HTTPException(status_code=404,
-            detail="candidate_sites.geojson not found for this task")
+        return {"points": []}
     try:
         with open(geojson_path) as f:
             gj = json.load(f)

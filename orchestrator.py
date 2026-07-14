@@ -1028,10 +1028,15 @@ from tools import (
     return_top_n_overlay,
 )
 import stats_tools
+from jinja2 import Environment, FileSystemLoader
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 client = Groq(api_key=GROQ_API_KEY)
+
+# Setup Jinja2 environment for prompts and templates
+TEMPLATE_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "templates")
+jinja_env = Environment(loader=FileSystemLoader(TEMPLATE_DIR))
 
 # Persist the user's BBOX for downstream steps
 CURRENT_BBOX = None
@@ -1069,20 +1074,9 @@ def prepare_task(query: str, bbox: list) -> str:
     task_dir = os.path.join(DATA_DIR, "output", task_id)
     os.makedirs(task_dir, exist_ok=True)
 
-    prompt = (
-        "You are GeoSolarX. Tools available:\n"
-        " - slope_analysis(dem_data, bounding_box)\n"
-        " - mask_forest(forest_data, bounding_box)\n"
-        " - buffer_features(features, buffer_distance)\n"
-        " - score_sites(solar_potential_data, max_forest_damage, top_n_sites)\n"
-        " - pixel_entropy(raster_data)\n"
-        " - region_probability(raster_data, threshold)\n"
-        " - gaussian_fit(samples)\n"
-        " - score_regions(regions, energy_type, criteria_weights)\n"
-        " - return_top_n_overlay(top_n)\n\n"
-        f"Chain-of-Thought for:\n  Query: {query}\n  BBOX: {bbox}\n"
-        "Return a JSON array of steps: [{\"tool\":...,\"params\":{...}}, ...]."
-    )
+    template = jinja_env.get_template("cot_prompt.jinja")
+    prompt = template.render(query=query, bbox=bbox)
+    
     resp = client.chat.completions.create(
         model="llama-3.3-70b-versatile",
         messages=[{"role":"user","content":prompt}]
